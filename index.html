@@ -217,6 +217,14 @@
     .form-done{margin-top:22px;padding:16px 18px;border:1px solid var(--sage);border-radius:10px;background:#F6EEE2;font-size:14px;line-height:1.9;color:var(--ink)}
     .form-done strong{display:block;color:var(--moss);font-size:15px;margin-bottom:4px}
     .form-done a{color:var(--moss);text-decoration:underline;text-underline-offset:4px}
+    .field-label{font-size:13px;letter-spacing:.1em;color:var(--sage);font-weight:500}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .chip{position:relative;cursor:pointer}
+    .chip input{position:absolute;opacity:0;pointer-events:none}
+    .chip span{display:inline-block;padding:6px 14px;border:1px solid var(--rule);border-radius:999px;font-size:14px;color:var(--ink);background:transparent;transition:background .2s,color .2s,border-color .2s}
+    .chip input:checked + span{background:var(--moss);border-color:var(--moss);color:var(--paper)}
+    .chip input:focus-visible + span{outline:2px solid var(--sage);outline-offset:2px}
+    .field-error{margin-top:6px;font-size:12px;color:#A3473A}
     .plain-btn{font-size:15px;color:var(--moss);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
 
     /* portraits */
@@ -809,22 +817,22 @@
                   <input id="name" name="name" placeholder="請輸入姓名" required>
                 </div>
                 <div class="field">
-                  <label for="contactInfo">聯絡方式</label>
-                  <input id="contactInfo" name="contactInfo" placeholder="LINE / 電話 / IG" required>
+                  <label for="contactInfo">聯絡方式（帳號 ID 或手機號碼）</label>
+                  <input id="contactInfo" name="contactInfo" placeholder="LINE ID / IG 帳號 或 手機號碼" required>
                 </div>
               </div>
               <div class="grid-2">
                 <div class="field">
-                  <label for="service">想預約的項目</label>
-                  <select id="service" name="service" required>
-                    <option value="">請選擇項目</option>
-                    <option>占卜一題</option>
-                    <option>元辰宮</option>
-                    <option>桃花宮</option>
-                    <option>福德宮</option>
-                    <option>文昌宮</option>
-                    <option>流年</option>
-                  </select>
+                  <span class="field-label" id="serviceLabel">想預約的項目（可複選）</span>
+                  <div class="chips" role="group" aria-labelledby="serviceLabel">
+                    <label class="chip"><input type="checkbox" name="service" value="占卜一題"><span>占卜一題</span></label>
+                    <label class="chip"><input type="checkbox" name="service" value="元辰宮"><span>元辰宮</span></label>
+                    <label class="chip"><input type="checkbox" name="service" value="桃花宮"><span>桃花宮</span></label>
+                    <label class="chip"><input type="checkbox" name="service" value="福德宮"><span>福德宮</span></label>
+                    <label class="chip"><input type="checkbox" name="service" value="文昌宮"><span>文昌宮</span></label>
+                    <label class="chip"><input type="checkbox" name="service" value="流年"><span>流年</span></label>
+                  </div>
+                  <small class="field-error" id="serviceError" hidden>請至少選一個預約項目</small>
                 </div>
                 <div class="field">
                   <label for="time">希望時段</label>
@@ -1130,9 +1138,18 @@
         e.preventDefault();
         const data = new FormData(form);
         if (data.get('website')) return; // 防機器人欄位
+        const services = data.getAll('service').map(String);
+        const svcErr = document.getElementById('serviceError');
+        if (!services.length) {
+          if (svcErr) svcErr.hidden = false;
+          const first = form.querySelector('input[name="service"]');
+          if (first) first.closest('.field').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        if (svcErr) svcErr.hidden = true;
         const get = k => String(data.get(k) || '').trim();
         const payload = {
-          name: get('name'), contact: get('contactInfo'), service: get('service'),
+          name: get('name'), contact: get('contactInfo'), service: services.join('、'),
           time: get('time'), topic: get('topic'), message: get('message'),
           page: location.href, ua: navigator.userAgent
         };
@@ -1153,6 +1170,10 @@
         const win = window.open(lineUrl, '_blank');
         if (!win) { setTimeout(() => { location.href = lineUrl; }, 300); }
       });
+      form.querySelectorAll('input[name="service"]').forEach(cb => cb.addEventListener('change', () => {
+        const svcErr = document.getElementById('serviceError');
+        if (svcErr && form.querySelector('input[name="service"]:checked')) svcErr.hidden = true;
+      }));
       const retry = document.getElementById('lineRetry');
       if (retry) retry.addEventListener('click', function(e) {
         e.preventDefault();
