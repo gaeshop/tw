@@ -212,6 +212,11 @@
     .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
     .form-actions .btn-primary{background:var(--moss);color:var(--paper)}
     .form-actions .btn-primary:hover{background:var(--night)}
+    .hp-field{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+    .form-note-strong{margin-bottom:6px;color:var(--moss);font-weight:600;font-size:14px}
+    .form-done{margin-top:22px;padding:16px 18px;border:1px solid var(--sage);border-radius:10px;background:#F6EEE2;font-size:14px;line-height:1.9;color:var(--ink)}
+    .form-done strong{display:block;color:var(--moss);font-size:15px;margin-bottom:4px}
+    .form-done a{color:var(--moss);text-decoration:underline;text-underline-offset:4px}
     .plain-btn{font-size:15px;color:var(--moss);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
 
     /* portraits */
@@ -789,11 +794,11 @@
             <div class="booking-info">
               <span class="badge">BOOKING FORM</span>
               <h3>預約一場安心的詢問，<br>讓提問更有方向。</h3>
-              <p>你可以先填寫基本資訊與想詢問的主題，送出後會自動整理成訊息內容並帶往 LINE，讓你不用反覆思考怎麼開口，也能安心地開始預約。</p>
+              <p>你可以先填寫基本資訊與想詢問的主題，送出後 MiKA 會先收到你的預約資料，同時自動整理成訊息並打開 GA·E 的 LINE 聊天室。<strong>LINE 開啟後請記得按「傳送」，才算完成預約喔。</strong></p>
               <div class="booking-points">
                 <div><strong>Step 1</strong><span class="sep">｜</span>填寫姓名、聯絡方式與想詢問的主題</div>
-                <div><strong>Step 2</strong><span class="sep">｜</span>系統幫你整理為預約訊息</div>
-                <div><strong>Step 3</strong><span class="sep">｜</span>一鍵帶往 LINE 與 MiKA 聯繫</div>
+                <div><strong>Step 2</strong><span class="sep">｜</span>按送出，系統幫你整理為預約訊息</div>
+                <div><strong>Step 3</strong><span class="sep">｜</span>LINE 開啟後按「傳送」，就完成預約了</div>
               </div>
             </div>
             <form class="booking-form" id="bookingForm">
@@ -834,10 +839,19 @@
                 <label for="message">補充內容</label>
                 <textarea id="message" name="message" placeholder="你可以簡單描述現在的狀況，或想先對 MiKA 說的話。"></textarea>
               </div>
-              <p class="form-note">送出後會自動整理成預約訊息，開啟 LINE 頁面；若沒有安裝 LINE，也可改用下方 IG 按鈕聯繫。</p>
+              <div class="hp-field" aria-hidden="true">
+                <label for="website">請勿填寫此欄</label>
+                <input id="website" name="website" tabindex="-1" autocomplete="off">
+              </div>
+              <p class="form-note form-note-strong">⚠ LINE 開啟後，請按下「傳送」才算完成預約。</p>
+              <p class="form-note">送出後會自動整理成預約訊息，開啟 GA·E 的 LINE 聊天室；若沒有安裝 LINE，也可改用下方 IG 按鈕聯繫。</p>
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary">送出預約需求</button>
                 <a class="plain-btn" href="https://www.instagram.com/gae.card/" target="_blank" rel="noopener">改用 IG 私訊</a>
+              </div>
+              <div class="form-done" id="formDone" role="status" aria-live="polite" hidden>
+                <strong>已收到你的預約資料 ✦</strong>
+                <span>LINE 聊天室應該已經打開，請記得按「傳送」完成預約。<br>沒有跳出來嗎？<a href="#" id="lineRetry">點這裡再開一次 LINE</a>，或<a href="https://www.instagram.com/gae.card/" target="_blank" rel="noopener">改用 IG 私訊</a>。</span>
               </div>
             </form>
           </div>
@@ -1105,19 +1119,44 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
+    // 預約表單：資料送到 Google 試算表（並寄 Email 通知），同時開啟 GA·E 官方 LINE 聊天室並帶入訊息
+    const BOOKING_ENDPOINT = ''; // ← 貼上 Google Apps Script 網頁應用程式網址（https://script.google.com/macros/s/.../exec）
+    const LINE_OA_ID = '@172vyhcs';
     const form = document.getElementById('bookingForm');
     if (form) {
+      const done = document.getElementById('formDone');
+      let lineUrl = '';
       form.addEventListener('submit', function(e) {
         e.preventDefault();
         const data = new FormData(form);
-        const name = data.get('name') || '';
-        const contact = data.get('contactInfo') || '';
-        const service = data.get('service') || '';
-        const time = data.get('time') || '';
-        const topic = data.get('topic') || '';
-        const message = data.get('message') || '';
-        const text = `你好，我想預約 GA·E 甲意｜卡意直覺占卜\n\n姓名：${name}\n聯絡方式：${contact}\n預約項目：${service}\n希望時段：${time}\n想詢問的方向：${topic}\n補充內容：${message}`;
-        window.open('https://line.me/R/msg/text/?' + encodeURIComponent(text), '_blank');
+        if (data.get('website')) return; // 防機器人欄位
+        const get = k => String(data.get(k) || '').trim();
+        const payload = {
+          name: get('name'), contact: get('contactInfo'), service: get('service'),
+          time: get('time'), topic: get('topic'), message: get('message'),
+          page: location.href, ua: navigator.userAgent
+        };
+        const text = `你好，我想預約 GA·E 甲意｜卡意直覺占卜\n\n姓名：${payload.name}\n聯絡方式：${payload.contact}\n預約項目：${payload.service}\n希望時段：${payload.time}\n想詢問的方向：${payload.topic}\n補充內容：${payload.message}`;
+        lineUrl = 'https://line.me/R/oaMessage/' + LINE_OA_ID + '/?' + encodeURIComponent(text);
+
+        if (BOOKING_ENDPOINT) {
+          try {
+            fetch(BOOKING_ENDPOINT, {
+              method: 'POST', mode: 'no-cors', keepalive: true,
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(payload)
+            }).catch(() => {});
+          } catch (err) {}
+        }
+
+        if (done) { done.hidden = false; }
+        const win = window.open(lineUrl, '_blank');
+        if (!win) { setTimeout(() => { location.href = lineUrl; }, 300); }
+      });
+      const retry = document.getElementById('lineRetry');
+      if (retry) retry.addEventListener('click', function(e) {
+        e.preventDefault();
+        if (lineUrl) window.open(lineUrl, '_blank');
       });
     }
   </script>
