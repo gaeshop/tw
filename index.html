@@ -817,8 +817,8 @@
                   <input id="name" name="name" placeholder="請輸入姓名" required>
                 </div>
                 <div class="field">
-                  <label for="contactInfo">聯絡方式（帳號 ID 或手機號碼）</label>
-                  <input id="contactInfo" name="contactInfo" placeholder="LINE ID / IG 帳號 或 手機號碼" required>
+                  <label for="contactInfo">LINE ID</label>
+                  <input id="contactInfo" name="contactInfo" placeholder="請輸入你的 LINE ID" autocomplete="off" autocapitalize="off" spellcheck="false" required>
                 </div>
               </div>
               <div class="grid-2">
@@ -1154,7 +1154,7 @@
           time: get('time'), topic: get('topic'), message: get('message'),
           page: location.href, ua: navigator.userAgent
         };
-        const text = `你好，我想預約 GA·E 甲意｜卡意直覺占卜\n\n姓名：${payload.name}\n聯絡方式：${payload.contact}\n預約項目：${payload.service}\n希望時段：${payload.time}\n想詢問的方向：${payload.topic}\n補充內容：${payload.message}`;
+        const text = `你好，我想預約 GA·E 甲意｜卡意直覺占卜\n\n姓名：${payload.name}\nLINE ID：${payload.contact}\n預約項目：${payload.service}\n希望時段：${payload.time}\n想詢問的方向：${payload.topic}\n補充內容：${payload.message}`;
         lineUrl = 'https://line.me/R/oaMessage/' + LINE_OA_ID + '/?' + encodeURIComponent(text);
 
         if (BOOKING_ENDPOINT) {
